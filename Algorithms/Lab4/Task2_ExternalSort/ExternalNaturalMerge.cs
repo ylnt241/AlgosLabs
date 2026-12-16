@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Algorithms.Lab4.Models;
 
 namespace Algorithms.Lab4.Task2_ExternalSort;
@@ -11,36 +12,44 @@ public class ExternalNaturalMerge : IExternalSortAlgorithm
     public void Execute(ExternalSortConfig config)
     {
         Snapshots.Clear();
-        var lines = File.ReadAllLines(config.InputFilePath).ToList();
+        var lines = File.ReadAllLines(config.InputFilePath)
+                        .Where(l => !string.IsNullOrWhiteSpace(l))
+                        .ToList();
+
+        var displayTable = new List<string>(lines);
 
         Snapshots.Add(new SortSnapshot
         {
-            FullTable = new List<string>(lines),
+            FullTable = new List<string>(displayTable),
             ActiveRowIndex1 = -1,
             Explanation = "Исходная таблица.",
-            SimpleExplanation = "Вот все строки файла в исходном порядке. Ищем уже упорядоченные куски."
+            SimpleExplanation = "Здесь мы ищем в файле уже готовые упорядоченные куски (серии) и раскладываем их по временным файлам. Вот таблица до начала работы."
         });
 
         var tempB = Path.GetTempFileName();
         var tempC = Path.GetTempFileName();
-        var result = new List<string>();
 
         try
         {
             int seriesCount;
             do
             {
+                var stageResult = new List<string>();
                 seriesCount = DistributeNatural(config.InputFilePath, tempB, tempC, config);
                 if (seriesCount > 1)
-                    MergeNatural(tempB, tempC, result, config, lines);
+                    MergeNatural(tempB, tempC, stageResult, config, displayTable);
+                lines = new List<string>(stageResult);
+                File.WriteAllLines(config.InputFilePath, lines);
             } while (seriesCount > 1);
+
+            File.WriteAllLines(config.OutputFilePath, lines);
 
             Snapshots.Add(new SortSnapshot
             {
-                FullTable = new List<string>(result),
+                FullTable = new List<string>(displayTable),
                 IsCompleted = true,
                 Explanation = "Естественное слияние завершено.",
-                SimpleExplanation = "Готово! Все строки отсортированы."
+                SimpleExplanation = "Все места заполнены по порядку — файл отсортирован!"
             });
         }
         finally
@@ -80,7 +89,8 @@ public class ExternalNaturalMerge : IExternalSortAlgorithm
         return seriesCount;
     }
 
-    private void MergeNatural(string fileB, string fileC, List<string> result, ExternalSortConfig config, List<string> lines)
+    private void MergeNatural(string fileB, string fileC, List<string> stageResult,
+                              ExternalSortConfig config, List<string> displayTable)
     {
         var linesB = ReadAll(fileB);
         var linesC = ReadAll(fileC);
@@ -137,23 +147,21 @@ public class ExternalNaturalMerge : IExternalSortAlgorithm
                 idxC++;
             }
 
-            result.Add(chosen);
+            stageResult.Add(chosen);
+            int k = stageResult.Count - 1;
 
-            var fullTable = new List<string>(result);
-            var remaining = new List<string>(lines);
-            foreach (var r in result)
+            int cur = displayTable.IndexOf(chosen);
+            if (cur >= 0 && cur != k)
             {
-                int idx = remaining.IndexOf(r);
-                if (idx >= 0) remaining.RemoveAt(idx);
+                (displayTable[cur], displayTable[k]) = (displayTable[k], displayTable[cur]);
             }
-            fullTable.AddRange(remaining);
 
             Snapshots.Add(new SortSnapshot
             {
-                FullTable = fullTable,
-                ActiveRowIndex1 = result.Count - 1,
-                Explanation = $"Естественное слияние: добавляем {Truncate(chosen)}",
-                SimpleExplanation = $"Строка «{Truncate(chosen)}» переехала на позицию {result.Count - 1}."
+                FullTable = new List<string>(displayTable),
+                ActiveRowIndex1 = k,
+                Explanation = $"Естественное слияние: записываем на позицию {k}: {Truncate(chosen)}",
+                SimpleExplanation = $"Берём меньшую из верхних строк двух серий — это «{Truncate(chosen)}». Ставим её на место {k + 1}."
             });
         }
     }

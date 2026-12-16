@@ -13,51 +13,50 @@ public class MultiwayMerge : IExternalSortAlgorithm
     public void Execute(ExternalSortConfig config)
     {
         Snapshots.Clear();
-        var lines = File.ReadAllLines(config.InputFilePath).ToList();
+        var lines = File.ReadAllLines(config.InputFilePath)
+                        .Where(l => !string.IsNullOrWhiteSpace(l))
+                        .ToList();
+        int total = lines.Count;
+
+        var displayTable = new List<string>(lines);
 
         Snapshots.Add(new SortSnapshot
         {
-            FullTable = new List<string>(lines),
+            FullTable = new List<string>(displayTable),
             ActiveRowIndex1 = -1,
             Explanation = "Исходная таблица.",
-            SimpleExplanation = "Вот все строки файла. Будем сортировать в 3 пути."
+            SimpleExplanation = $"Здесь мы сливаем сразу {Ways} кусочка за раз: каждый раз выбираем самую маленькую из верхних строк {Ways} кусочков. Вот таблица до начала работы."
         });
 
         var temps = Enumerable.Range(0, Ways).Select(_ => Path.GetTempFileName()).ToArray();
-        var result = new List<string>();
 
         try
         {
-            long total = CountLines(config.InputFilePath);
             int seriesLength = 1;
-
             while (seriesLength < total)
             {
+                var stageResult = new List<string>();
                 DistributeMulti(config.InputFilePath, temps, seriesLength);
-                MergeMulti(temps, result, config, lines);
+                MergeMulti(temps, stageResult, config, displayTable);
+                lines = new List<string>(stageResult);
+                File.WriteAllLines(config.InputFilePath, lines);
                 seriesLength *= Ways;
             }
 
+            File.WriteAllLines(config.OutputFilePath, lines);
+
             Snapshots.Add(new SortSnapshot
             {
-                FullTable = new List<string>(result),
+                FullTable = new List<string>(displayTable),
                 IsCompleted = true,
                 Explanation = "Многопутевое слияние завершено.",
-                SimpleExplanation = "Готово! Все строки отсортированы."
+                SimpleExplanation = "Все места заполнены по порядку — файл отсортирован!"
             });
         }
         finally
         {
             foreach (var t in temps) if (File.Exists(t)) File.Delete(t);
         }
-    }
-
-    private static long CountLines(string path)
-    {
-        long c = 0;
-        using var r = new StreamReader(path);
-        while (r.ReadLine() != null) c++;
-        return c;
     }
 
     private void DistributeMulti(string input, string[] temps, int seriesLength)
@@ -77,7 +76,8 @@ public class MultiwayMerge : IExternalSortAlgorithm
         finally { foreach (var w in writers) w.Dispose(); }
     }
 
-    private void MergeMulti(string[] temps, List<string> result, ExternalSortConfig config, List<string> lines)
+    private void MergeMulti(string[] temps, List<string> stageResult, ExternalSortConfig config,
+                           List<string> displayTable)
     {
         var lists = temps.Select(ReadAll).ToArray();
         var idx = new int[Ways];
@@ -102,23 +102,22 @@ public class MultiwayMerge : IExternalSortAlgorithm
 
             var chosen = lists[minIdx][idx[minIdx]];
             idx[minIdx]++;
-            result.Add(chosen);
 
-            var fullTable = new List<string>(result);
-            var remaining = new List<string>(lines);
-            foreach (var r in result)
+            stageResult.Add(chosen);
+            int k = stageResult.Count - 1;
+
+            int cur = displayTable.IndexOf(chosen);
+            if (cur >= 0 && cur != k)
             {
-                int i = remaining.IndexOf(r);
-                if (i >= 0) remaining.RemoveAt(i);
+                (displayTable[cur], displayTable[k]) = (displayTable[k], displayTable[cur]);
             }
-            fullTable.AddRange(remaining);
 
             Snapshots.Add(new SortSnapshot
             {
-                FullTable = fullTable,
-                ActiveRowIndex1 = result.Count - 1,
-                Explanation = $"Многопутевое слияние: добавляем {Truncate(chosen)}",
-                SimpleExplanation = $"Строка «{Truncate(chosen)}» переехала на позицию {result.Count - 1}."
+                FullTable = new List<string>(displayTable),
+                ActiveRowIndex1 = k,
+                Explanation = $"Многопутевое слияние: минимум из {Ways} указателей на позицию {k}: {Truncate(chosen)}",
+                SimpleExplanation = $"Сравниваем верхние строки {Ways} кусочков и берём самую маленькую — «{Truncate(chosen)}». Ставим её на место {k + 1}."
             });
         }
     }
