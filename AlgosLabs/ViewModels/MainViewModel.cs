@@ -208,7 +208,22 @@ public partial class MainViewModel : ObservableObject
         AddSection(lab3, "Lab3.LinkedList", "Связный список",
             () => new LinkedListSectionView { DataContext = linkedListViewModel });
         Labs.Add(lab3);
+
+        // Лаба 4.
+        var lab4 = new LabViewModel { Title = "4 Лаба" };
+
+        AddSection(lab4, "Lab4.InternalSort", "Внутренняя сортировка",
+            () => new Lab4SectionView { DataContext = new Lab4ViewModel(1) });
+
+        AddSection(lab4, "Lab4.ExternalSort", "Внешняя сортировка",
+            () => new Lab4SectionView { DataContext = new Lab4ViewModel(2) });
+
+        AddSection(lab4, "Lab4.StringSort", "Сортировка строк",
+            () => new Lab4SectionView { DataContext = new Lab4ViewModel(3) });
+
+        Labs.Add(lab4);
     }
+
 
     /// <summary>Добавляет раздел с готовым представлением.</summary>
     private void AddSection(LabViewModel lab, string id, string title, Func<Control> createView)
