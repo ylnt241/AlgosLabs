@@ -22,8 +22,10 @@ public class MultiwayMerge : IExternalSortAlgorithm
 
         Snapshots.Add(new SortSnapshot
         {
-            FullTable = new List<string>(displayTable),
-            ActiveRowIndex1 = -1,
+            Files = new List<FileTableSnapshot>
+            {
+                new() { FileName = "Файл A", Subtitle = "входной файл", Rows = new List<string>(displayTable) }
+            },
             Explanation = "Исходная таблица.",
             SimpleExplanation = $"Здесь мы сливаем сразу {Ways} кусочка за раз: каждый раз выбираем самую маленькую из верхних строк {Ways} кусочков. Вот таблица до начала работы."
         });
@@ -37,9 +39,30 @@ public class MultiwayMerge : IExternalSortAlgorithm
             {
                 var stageResult = new List<string>();
                 DistributeMulti(config.InputFilePath, temps, seriesLength);
-                MergeMulti(temps, stageResult, config, displayTable);
+                var tempLists = temps.Select(ReadAll).ToArray();
+                Snapshots.Add(new SortSnapshot
+                {
+                    Files = tempLists.Select((list, i) => new FileTableSnapshot
+                    {
+                        FileName = $"Файл {i + 1}",
+                        Subtitle = $"временный файл (после распределения)",
+                        Rows = new List<string>(list)
+                    }).ToList(),
+                    Explanation = $"Многопутевое слияние: распределили серии длины {seriesLength} по {Ways} временным файлам.",
+                    SimpleExplanation = $"Делим файл на серии по {seriesLength} строк и по очереди раскладываем их в {Ways} временных файла."
+                });
+                MergeMulti(tempLists, stageResult, config, displayTable);
                 lines = new List<string>(stageResult);
                 File.WriteAllLines(config.InputFilePath, lines);
+                Snapshots.Add(new SortSnapshot
+                {
+                    Files = new List<FileTableSnapshot>
+                    {
+                        new() { FileName = "Файл A", Subtitle = $"итог прохода (длина серий {seriesLength})", Rows = new List<string>(lines) }
+                    },
+                    Explanation = $"Многопутевое слияние: проход завершён, серии длины {seriesLength} слиты.",
+                    SimpleExplanation = $"Серии длины {seriesLength} слиты в один упорядоченный файл — теперь длина серий {seriesLength * Ways}."
+                });
                 seriesLength *= Ways;
             }
 
@@ -48,6 +71,10 @@ public class MultiwayMerge : IExternalSortAlgorithm
             Snapshots.Add(new SortSnapshot
             {
                 FullTable = new List<string>(displayTable),
+                Files = new List<FileTableSnapshot>
+                {
+                    new() { FileName = "Файл A", Subtitle = "итоговый отсортированный файл", Rows = new List<string>(displayTable) }
+                },
                 IsCompleted = true,
                 Explanation = "Многопутевое слияние завершено.",
                 SimpleExplanation = "Все места заполнены по порядку — файл отсортирован!"
@@ -76,10 +103,9 @@ public class MultiwayMerge : IExternalSortAlgorithm
         finally { foreach (var w in writers) w.Dispose(); }
     }
 
-    private void MergeMulti(string[] temps, List<string> stageResult, ExternalSortConfig config,
+    private void MergeMulti(List<string>[] lists, List<string> stageResult, ExternalSortConfig config,
                            List<string> displayTable)
     {
-        var lists = temps.Select(ReadAll).ToArray();
         var idx = new int[Ways];
 
         while (true)
@@ -112,9 +138,25 @@ public class MultiwayMerge : IExternalSortAlgorithm
                 (displayTable[cur], displayTable[k]) = (displayTable[k], displayTable[cur]);
             }
 
+            var files = lists.Select((list, i) => new FileTableSnapshot
+            {
+                FileName = $"Файл {i + 1}",
+                Subtitle = "временный файл",
+                Rows = new List<string>(list),
+                ActiveRowIndex = i == minIdx ? idx[i] - 1 : -1
+            }).ToList();
+            files.Add(new FileTableSnapshot
+            {
+                FileName = "Результат",
+                Subtitle = "выходной проход (записываем строку)",
+                Rows = new List<string>(stageResult),
+                ActiveRowIndex = k
+            });
+
             Snapshots.Add(new SortSnapshot
             {
                 FullTable = new List<string>(displayTable),
+                Files = files,
                 ActiveRowIndex1 = k,
                 Explanation = $"Многопутевое слияние: минимум из {Ways} указателей на позицию {k}: {Truncate(chosen)}",
                 SimpleExplanation = $"Сравниваем верхние строки {Ways} кусочков и берём самую маленькую — «{Truncate(chosen)}». Ставим её на место {k + 1}."

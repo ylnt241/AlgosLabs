@@ -56,8 +56,7 @@
 					<Button Content="Старт" Command="{Binding StartCommand}"
                             IsEnabled="{Binding !IsBusy}"/>
 					<Button Content="{Binding PauseButtonText}" Command="{Binding PauseCommand}"
-                            IsEnabled="{Binding IsBusy}"
-                            IsVisible="{Binding IsTask1Or2}"/>
+                            IsEnabled="{Binding IsBusy}"/>
 					<Button Content="Стоп" Command="{Binding StopCommand}"
                             IsEnabled="{Binding IsBusy}"/>
 					<Button Content="◀" Command="{Binding StepBackCommand}"
@@ -150,17 +149,38 @@
                 IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=2}">
 			<Grid ColumnDefinitions="*,260" ColumnSpacing="16">
 				<Grid Grid.Column="0" RowDefinitions="Auto,*">
-					<TextBlock Grid.Row="0" Text="Таблица (подсвечены добавляемые строки):"
+					<TextBlock Grid.Row="0" Text="Текущие файлы (в каждой таблице подсвечена обрабатываемая строка):"
                                FontWeight="SemiBold" Margin="0,0,0,8"/>
 					<ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-						<ItemsControl ItemsSource="{Binding FullTable}">
+						<ItemsControl ItemsSource="{Binding CurrentFiles}">
 							<ItemsControl.ItemTemplate>
-								<DataTemplate x:DataType="vm:TableRowViewModel">
-									<Border Padding="8" Margin="0,2" CornerRadius="4"
-                                            Background="{Binding IsHighlighted, Converter={StaticResource HighlightConverter}}">
-										<TextBlock Text="{Binding Content}" FontSize="13"
-                                                   Foreground="#1A1A1A"/>
-									</Border>
+								<DataTemplate x:DataType="vm:FileTableViewModel">
+									<StackPanel Spacing="4" Margin="0,0,0,14">
+										<StackPanel Orientation="Horizontal" Spacing="8">
+											<TextBlock Text="{Binding FileName}" FontWeight="Bold" FontSize="14"/>
+											<TextBlock Text="{Binding Subtitle}" Foreground="Gray" FontSize="12"
+                                                       VerticalAlignment="Center"/>
+										</StackPanel>
+										<controls:DataGrid ItemsSource="{Binding Rows}"
+                                                           AutoGenerateColumns="False"
+                                                           IsReadOnly="True"
+                                                           GridLinesVisibility="All"
+                                                           CanUserResizeColumns="True">
+											<controls:DataGrid.Styles>
+												<Style Selector="controls|DataGridRow">
+													<Setter Property="Background" Value="{ReflectionBinding IsHighlighted, Converter={StaticResource HighlightConverter}}"/>
+												</Style>
+											</controls:DataGrid.Styles>
+											<controls:DataGrid.Columns>
+												<controls:DataGridTextColumn Header="№" Binding="{Binding RowNumber}" Width="50"/>
+												<controls:DataGridTextColumn Header="Столбец 1" Binding="{Binding Cell0}" Width="*"/>
+												<controls:DataGridTextColumn Header="Столбец 2" Binding="{Binding Cell1}" Width="*"/>
+												<controls:DataGridTextColumn Header="Столбец 3" Binding="{Binding Cell2}" Width="*"/>
+												<controls:DataGridTextColumn Header="Столбец 4" Binding="{Binding Cell3}" Width="*"/>
+												<controls:DataGridTextColumn Header="Столбец 5" Binding="{Binding Cell4}" Width="*"/>
+											</controls:DataGrid.Columns>
+										</controls:DataGrid>
+									</StackPanel>
 								</DataTemplate>
 							</ItemsControl.ItemTemplate>
 						</ItemsControl>
@@ -180,22 +200,42 @@
 			</Grid>
 		</Border>
 
-		<!-- Task 3: вёдра Radix + бенчмарк -->
+		<!-- Task 3: визуализация строк + вёдра Radix + бенчмарк -->
 		<Border Grid.Row="1" Background="{DynamicResource SystemRegionBrush}"
                 CornerRadius="8" Padding="16"
                 IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=3}">
-			<ScrollViewer>
+			<Grid ColumnDefinitions="*,260" ColumnSpacing="16">
+			<ScrollViewer Grid.Column="0">
 				<StackPanel Spacing="12">
+					<TextBlock Text="Текущий порядок слов (подсвечена сравниваемая пара):" FontWeight="SemiBold"/>
+					<WrapPanel ItemSpacing="8" LineSpacing="8">
+						<ItemsControl ItemsSource="{Binding CurrentWords}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<WrapPanel ItemSpacing="8" LineSpacing="8"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:WordEntryViewModel">
+									<Border Padding="10,6" CornerRadius="6" BorderBrush="Gray" BorderThickness="1"
+											Background="{Binding IsHighlighted, Converter={StaticResource HighlightConverter}}">
+										<TextBlock Text="{Binding Text}" FontSize="14"/>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</WrapPanel>
+
 					<TextBlock Text="Группировка по символу (словарик):" FontWeight="SemiBold"/>
 					<WrapPanel ItemSpacing="12" LineSpacing="12">
 						<ItemsControl ItemsSource="{Binding CurrentBuckets}">
 							<ItemsControl.ItemTemplate>
 								<DataTemplate>
 									<Border BorderBrush="Gray" BorderThickness="1" Padding="10"
-                                            CornerRadius="6" Background="#F5F5F5" MinWidth="120">
+                                            CornerRadius="6" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" MinWidth="120">
 										<StackPanel>
 											<TextBlock Text="{Binding Key, StringFormat='Символ: {0}'}"
-                                                       FontWeight="Bold" Foreground="#1976D2"/>
+                                                       FontWeight="Bold"/>
 											<TextBlock Text="{Binding Words}"
                                                        TextWrapping="Wrap" Margin="0,6,0,0" FontSize="13"/>
 										</StackPanel>
@@ -216,6 +256,18 @@
 					</controls:DataGrid>
 				</StackPanel>
 			</ScrollViewer>
+
+			<Border Grid.Column="1" Background="{DynamicResource SystemRegionBrush}"
+                    CornerRadius="8" Padding="16">
+				<StackPanel>
+					<TextBlock Text="Что происходит?" FontWeight="Bold" FontSize="16" Margin="0,0,0,12"/>
+					<ScrollViewer VerticalScrollBarVisibility="Auto" Height="140">
+						<TextBlock Text="{Binding CurrentExplanation}" TextWrapping="Wrap"
+                                   FontSize="14" LineHeight="22"/>
+					</ScrollViewer>
+				</StackPanel>
+			</Border>
+			</Grid>
 		</Border>
 
 		<!-- ============ ЛОГ ДЛЯ TASK 2 И 3 ============ -->

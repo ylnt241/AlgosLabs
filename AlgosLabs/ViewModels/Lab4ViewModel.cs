@@ -40,9 +40,11 @@ public partial class Lab4ViewModel : ObservableObject
     [ObservableProperty] private int _currentStepNumber;
 
     public ObservableCollection<TableRowViewModel> FullTable { get; } = new();
+    public ObservableCollection<FileTableViewModel> CurrentFiles { get; } = new();
     public ObservableCollection<SortLogEntry> Logs { get; } = new();
     public ObservableCollection<int> CurrentArray { get; } = new();
     public ObservableCollection<string> CurrentRows { get; } = new();
+    public ObservableCollection<WordEntryViewModel> CurrentWords { get; } = new();
     public ObservableCollection<BucketEntry> CurrentBuckets { get; } = new();
     public ObservableCollection<BenchmarkRow> BenchmarkResults { get; } = new();
 
@@ -71,6 +73,7 @@ public partial class Lab4ViewModel : ObservableObject
         Logs.Clear();
         CurrentArray.Clear();
         CurrentRows.Clear();
+        CurrentWords.Clear();
         CurrentBuckets.Clear();
         BenchmarkResults.Clear();
         FullTable.Clear();
@@ -289,12 +292,26 @@ public partial class Lab4ViewModel : ObservableObject
             : new RadixStringSort();
 
         var sorted = await Task.Run(() => algo.Execute(words), ct);
+        _currentSnapshots = algo.Snapshots;
+        _currentDisplayIndex = -1;
+        _nextStepIndex = 0;
+        CurrentStepNumber = 0;
+        UpdateStepButtons();
 
-        foreach (var snap in algo.Snapshots)
+        while (_nextStepIndex < _currentSnapshots.Count && !ct.IsCancellationRequested)
         {
-            ct.ThrowIfCancellationRequested();
-            ApplySnapshot(snap);
-            await Task.Delay(Math.Max(DelayMs, 300), ct);
+            while (IsPaused && !ct.IsCancellationRequested)
+            {
+                await Task.Delay(50, ct);
+            }
+
+            if (ct.IsCancellationRequested) break;
+
+            int idx = _nextStepIndex;
+            ApplySnapshotAt(idx);
+            _nextStepIndex = idx + 1;
+
+            await Task.Delay(Math.Max(DelayMs, 100), ct);
         }
 
         var frequencies = new Dictionary<string, int>();
@@ -334,11 +351,21 @@ public partial class Lab4ViewModel : ObservableObject
             foreach (var v in snap.ArrayData) CurrentArray.Add(v);
 
         CurrentRows.Clear();
-        if (snap.CurrentRows != null && snap.CurrentRows.Length >= 2)
+        CurrentWords.Clear();
+        if (snap.CurrentRows != null && snap.CurrentRows.Length > 0)
         {
-            foreach (var r in snap.CurrentRows) CurrentRows.Add(r);
+            for (int i = 0; i < snap.CurrentRows.Length; i++)
+            {
+                var row = snap.CurrentRows[i] ?? "";
+                CurrentRows.Add(row);
+                CurrentWords.Add(new WordEntryViewModel
+                {
+                    Text = row,
+                    IsHighlighted = i == snap.ActiveRowIndex1 || i == snap.ActiveRowIndex2
+                });
+            }
             CurrentRow1 = snap.CurrentRows[0] ?? "— конец —";
-            CurrentRow2 = snap.CurrentRows[1] ?? "— конец —";
+            CurrentRow2 = snap.CurrentRows.Length > 1 ? snap.CurrentRows[1] ?? "— конец —" : "— конец —";
         }
         else
         {
@@ -356,11 +383,39 @@ public partial class Lab4ViewModel : ObservableObject
         {
             for (int i = 0; i < snap.FullTable.Count; i++)
             {
+                var cells = (snap.FullTable[i] ?? "").Split(',').Select(c => c.Trim()).ToArray();
                 FullTable.Add(new TableRowViewModel
                 {
                     Content = snap.FullTable[i],
+                    Cells = cells,
+                    RowNumber = i + 1,
                     IsHighlighted = i == snap.ActiveRowIndex1 || i == snap.ActiveRowIndex2
                 });
+            }
+        }
+
+        CurrentFiles.Clear();
+        if (snap.Files != null)
+        {
+            foreach (var file in snap.Files)
+            {
+                var fileVm = new FileTableViewModel
+                {
+                    FileName = file.FileName,
+                    Subtitle = file.Subtitle
+                };
+                for (int i = 0; i < file.Rows.Count; i++)
+                {
+                    var cells = (file.Rows[i] ?? "").Split(',').Select(c => c.Trim()).ToArray();
+                    fileVm.Rows.Add(new TableRowViewModel
+                    {
+                        Content = file.Rows[i],
+                        Cells = cells,
+                        RowNumber = i + 1,
+                        IsHighlighted = i == file.ActiveRowIndex
+                    });
+                }
+                CurrentFiles.Add(fileVm);
             }
         }
 
@@ -410,7 +465,30 @@ public partial class Lab4ViewModel : ObservableObject
 public class TableRowViewModel
 {
     public string Content { get; set; } = "";
+    public string[] Cells { get; set; } = Array.Empty<string>();
+    public int RowNumber { get; set; }
     public bool IsHighlighted { get; set; }
+
+    public string Cell0 => CellAt(0);
+    public string Cell1 => CellAt(1);
+    public string Cell2 => CellAt(2);
+    public string Cell3 => CellAt(3);
+    public string Cell4 => CellAt(4);
+
+    private string CellAt(int index) => index < Cells.Length ? Cells[index] : "";
+}
+
+public class WordEntryViewModel
+{
+    public string Text { get; set; } = "";
+    public bool IsHighlighted { get; set; }
+}
+
+public class FileTableViewModel
+{
+    public string FileName { get; set; } = "";
+    public string Subtitle { get; set; } = "";
+    public List<TableRowViewModel> Rows { get; } = new();
 }
 
 public class BenchmarkRow

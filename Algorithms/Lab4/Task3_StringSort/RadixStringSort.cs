@@ -20,6 +20,7 @@ public class RadixStringSort : IStringSortAlgorithm
 
         Snapshots.Add(new SortSnapshot
         {
+            CurrentRows = words.ToArray(),
             Explanation = $"Максимальная длина слова: {maxLen}. Дополняем короткие слова пустыми символами. Начинаем сортировку с ПОСЛЕДНЕЙ буквы (LSD)."
         });
 
@@ -41,19 +42,34 @@ public class RadixStringSort : IStringSortAlgorithm
                 displayBuckets[displayKey] = kv.Value.Select(s => s.TrimEnd('\0')).ToList();
             }
 
+            var beforeRows = padded.Select(s => s.TrimEnd('\0')).ToArray();
             Snapshots.Add(new SortSnapshot
             {
+                CurrentRows = beforeRows,
                 Buckets = displayBuckets,
-                Explanation = $"Позиция {pos} (с конца). Раскладываем слова по «ведрам» — в каждое ведро попадают слова с одинаковым символом на этой позиции. Затем собираем ведра по порядку символов."
+                Explanation = $"Позиция {pos} (с конца). Раскладываем слова по «ведрам» — в каждое ведро попадают слова с одинаковым символом на этой позиции."
             });
 
             padded.Clear();
             foreach (var kv in buckets)
                 padded.AddRange(kv.Value);
+
+            var afterRows = padded.Select(s => s.TrimEnd('\0')).ToArray();
+            Snapshots.Add(new SortSnapshot
+            {
+                CurrentRows = afterRows,
+                Buckets = displayBuckets,
+                Explanation = $"Собираем вёдра в порядке символов от «␣» до «z» по позиции {pos} (с конца)."
+            });
         }
 
         var result = padded.Select(w => w.TrimEnd('\0')).ToList();
-        Snapshots.Add(new SortSnapshot { IsCompleted = true, Explanation = "Radix-сортировка завершена!" });
+        Snapshots.Add(new SortSnapshot
+        {
+            CurrentRows = result.ToArray(),
+            IsCompleted = true,
+            Explanation = "Radix-сортировка завершена!"
+        });
         return result;
     }
 }

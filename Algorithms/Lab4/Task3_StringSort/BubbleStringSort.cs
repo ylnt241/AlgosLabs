@@ -15,6 +15,7 @@ public class BubbleStringSort : IStringSortAlgorithm
         var arr = new List<string>(words);
         Snapshots.Add(new SortSnapshot
         {
+            CurrentRows = arr.ToArray(),
             Explanation = $"Исходный список из {arr.Count} слов. Применяем пузырёк, сравнивая строки посимвольно (как в телефонном справочнике)."
         });
 
@@ -23,19 +24,32 @@ public class BubbleStringSort : IStringSortAlgorithm
             {
                 Snapshots.Add(new SortSnapshot
                 {
+                    CurrentRows = arr.ToArray(),
+                    ActiveRowIndex1 = j,
+                    ActiveRowIndex2 = j + 1,
                     Explanation = $"Сравниваем «{arr[j]}» и «{arr[j + 1]}»."
                 });
                 if (PhoneBookStringComparer.Compare(arr[j], arr[j + 1]) > 0)
                 {
+                    var left = arr[j];
+                    var right = arr[j + 1];
                     (arr[j], arr[j + 1]) = (arr[j + 1], arr[j]);
                     Snapshots.Add(new SortSnapshot
                     {
-                        Explanation = $"«{arr[j + 1]}» > «{arr[j]}» — меняем местами."
+                        CurrentRows = arr.ToArray(),
+                        ActiveRowIndex1 = j,
+                        ActiveRowIndex2 = j + 1,
+                        Explanation = $"«{left}» > «{right}» — меняем местами."
                     });
                 }
             }
 
-        Snapshots.Add(new SortSnapshot { IsCompleted = true, Explanation = "Список отсортирован пузырьком." });
+        Snapshots.Add(new SortSnapshot
+        {
+            CurrentRows = arr.ToArray(),
+            IsCompleted = true,
+            Explanation = "Список отсортирован пузырьком."
+        });
         return arr;
     }
 }

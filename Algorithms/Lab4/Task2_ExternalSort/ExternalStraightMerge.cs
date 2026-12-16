@@ -22,10 +22,17 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
         // никогда не добавляются и не удаляются.
         var displayTable = new List<string>(lines);
 
+        var fileInput = new FileTableSnapshot { FileName = "Файл A", Subtitle = "входной файл", Rows = new List<string>(displayTable) };
+        var fileB = new FileTableSnapshot { FileName = "Файл B", Subtitle = "временный файл 1" };
+        var fileC = new FileTableSnapshot { FileName = "Файл C", Subtitle = "временный файл 2" };
+        var fileOut = new FileTableSnapshot { FileName = "Результат", Subtitle = "выходной проход" };
+
         Snapshots.Add(new SortSnapshot
         {
-            FullTable = new List<string>(displayTable),
-            ActiveRowIndex1 = -1,
+            Files = new List<FileTableSnapshot>
+            {
+                new() { FileName = "Файл A", Subtitle = "входной файл", Rows = new List<string>(displayTable) }
+            },
             Explanation = "Исходная таблица.",
             SimpleExplanation = "Файл большой, целиком в память не влезает. Поэтому делим его на маленькие кусочки и сливаем их по порядку. Вот таблица до начала работы — все строки стоят как в файле."
         });
@@ -42,8 +49,29 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
                 // поэтому позиция k = stageResult.Count-1 всегда валидна для displayTable.
                 var stageResult = new List<string>();
                 Distribute(lines, tempB, tempC, seriesLength, config.Delimiter);
-                Merge(tempB, tempC, stageResult, seriesLength, config, displayTable);
+                var rowsB = ReadAll(tempB);
+                var rowsC = ReadAll(tempC);
+                Snapshots.Add(new SortSnapshot
+                {
+                    Files = new List<FileTableSnapshot>
+                    {
+                        new() { FileName = "Файл B", Subtitle = "временный файл 1 (после распределения)", Rows = new List<string>(rowsB) },
+                        new() { FileName = "Файл C", Subtitle = "временный файл 2 (после распределения)", Rows = new List<string>(rowsC) }
+                    },
+                    Explanation = $"Прямое слияние: распределяем серии длины {seriesLength} по временным файлам B и C.",
+                    SimpleExplanation = $"Делим файл на серии по {seriesLength} строк и по очереди раскладываем их во временные файлы B и C."
+                });
+                Merge(tempB, tempC, stageResult, seriesLength, config, displayTable, rowsB, rowsC, fileOut);
                 lines = new List<string>(stageResult);
+                Snapshots.Add(new SortSnapshot
+                {
+                    Files = new List<FileTableSnapshot>
+                    {
+                        new() { FileName = "Файл A", Subtitle = $"итог прохода (длина серий {seriesLength})", Rows = new List<string>(stageResult) }
+                    },
+                    Explanation = $"Прямое слияние: проход завершён, серии длины {seriesLength} слиты.",
+                    SimpleExplanation = $"Все серии длины {seriesLength} слиты в один упорядоченный файл — теперь длина серий {seriesLength * 2}."
+                });
                 seriesLength *= 2;
             }
 
@@ -52,6 +80,10 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
             Snapshots.Add(new SortSnapshot
             {
                 FullTable = new List<string>(displayTable),
+                Files = new List<FileTableSnapshot>
+                {
+                    new() { FileName = "Файл A", Subtitle = "итоговый отсортированный файл", Rows = new List<string>(displayTable) }
+                },
                 IsCompleted = true,
                 Explanation = "Внешняя сортировка прямым слиянием завершена!",
                 SimpleExplanation = "Все места в таблице заполнены по порядку — файл отсортирован!"
@@ -79,11 +111,9 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
     }
 
     private void Merge(string fileB, string fileC, List<string> stageResult, int seriesLength,
-                       ExternalSortConfig config, List<string> displayTable)
+                       ExternalSortConfig config, List<string> displayTable,
+                       List<string> linesB, List<string> linesC, FileTableSnapshot fileOut)
     {
-        var linesB = ReadAll(fileB);
-        var linesC = ReadAll(fileC);
-
         int idxB = 0, idxC = 0;
         int countB = 0, countC = 0;
 
@@ -141,6 +171,12 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
             Snapshots.Add(new SortSnapshot
             {
                 FullTable = new List<string>(displayTable),
+                Files = new List<FileTableSnapshot>
+                {
+                    new() { FileName = "Файл B", Subtitle = "временный файл 1", Rows = new List<string>(linesB), ActiveRowIndex = takeB ? idxB - 1 : -1 },
+                    new() { FileName = "Файл C", Subtitle = "временный файл 2", Rows = new List<string>(linesC), ActiveRowIndex = !takeB ? idxC - 1 : -1 },
+                    new() { FileName = "Результат", Subtitle = "выходной проход (записываем строку)", Rows = new List<string>(stageResult), ActiveRowIndex = k }
+                },
                 ActiveRowIndex1 = k,
                 Explanation = $"Прямое слияние: записываем на позицию {k}: {Truncate(chosen)}",
                 SimpleExplanation = $"Смотрим на верхние строки двух кусочков и берём меньшую — это «{Truncate(chosen)}». Ставим её на место {k + 1} в таблице."

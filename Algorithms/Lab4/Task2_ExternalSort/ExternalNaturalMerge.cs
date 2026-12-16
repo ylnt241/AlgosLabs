@@ -20,8 +20,10 @@ public class ExternalNaturalMerge : IExternalSortAlgorithm
 
         Snapshots.Add(new SortSnapshot
         {
-            FullTable = new List<string>(displayTable),
-            ActiveRowIndex1 = -1,
+            Files = new List<FileTableSnapshot>
+            {
+                new() { FileName = "Файл A", Subtitle = "входной файл", Rows = new List<string>(displayTable) }
+            },
             Explanation = "Исходная таблица.",
             SimpleExplanation = "Здесь мы ищем в файле уже готовые упорядоченные куски (серии) и раскладываем их по временным файлам. Вот таблица до начала работы."
         });
@@ -36,10 +38,31 @@ public class ExternalNaturalMerge : IExternalSortAlgorithm
             {
                 var stageResult = new List<string>();
                 seriesCount = DistributeNatural(config.InputFilePath, tempB, tempC, config);
+                var rowsB = ReadAll(tempB);
+                var rowsC = ReadAll(tempC);
+                Snapshots.Add(new SortSnapshot
+                {
+                    Files = new List<FileTableSnapshot>
+                    {
+                        new() { FileName = "Файл B", Subtitle = "временный файл 1 (серии)", Rows = new List<string>(rowsB) },
+                        new() { FileName = "Файл C", Subtitle = "временный файл 2 (серии)", Rows = new List<string>(rowsC) }
+                    },
+                    Explanation = $"Естественное слияние: распределили {seriesCount} готовых серий по файлам B и C.",
+                    SimpleExplanation = "Ищем уже упорядоченные куски (серии) и раскладываем их по очереди во временные файлы B и C."
+                });
                 if (seriesCount > 1)
-                    MergeNatural(tempB, tempC, stageResult, config, displayTable);
+                    MergeNatural(tempB, tempC, stageResult, config, displayTable, rowsB, rowsC);
                 lines = new List<string>(stageResult);
                 File.WriteAllLines(config.InputFilePath, lines);
+                Snapshots.Add(new SortSnapshot
+                {
+                    Files = new List<FileTableSnapshot>
+                    {
+                        new() { FileName = "Файл A", Subtitle = "итог прохода", Rows = new List<string>(lines) }
+                    },
+                    Explanation = $"Естественное слияние: проход завершён (было серий: {seriesCount}).",
+                    SimpleExplanation = "Сливаем пары серий и записываем результат обратно в файл A."
+                });
             } while (seriesCount > 1);
 
             File.WriteAllLines(config.OutputFilePath, lines);
@@ -47,6 +70,10 @@ public class ExternalNaturalMerge : IExternalSortAlgorithm
             Snapshots.Add(new SortSnapshot
             {
                 FullTable = new List<string>(displayTable),
+                Files = new List<FileTableSnapshot>
+                {
+                    new() { FileName = "Файл A", Subtitle = "итоговый отсортированный файл", Rows = new List<string>(displayTable) }
+                },
                 IsCompleted = true,
                 Explanation = "Естественное слияние завершено.",
                 SimpleExplanation = "Все места заполнены по порядку — файл отсортирован!"
@@ -90,11 +117,9 @@ public class ExternalNaturalMerge : IExternalSortAlgorithm
     }
 
     private void MergeNatural(string fileB, string fileC, List<string> stageResult,
-                              ExternalSortConfig config, List<string> displayTable)
+                              ExternalSortConfig config, List<string> displayTable,
+                              List<string> linesB, List<string> linesC)
     {
-        var linesB = ReadAll(fileB);
-        var linesC = ReadAll(fileC);
-
         int idxB = 0, idxC = 0;
         string? prevB = null, prevC = null;
 
@@ -159,6 +184,12 @@ public class ExternalNaturalMerge : IExternalSortAlgorithm
             Snapshots.Add(new SortSnapshot
             {
                 FullTable = new List<string>(displayTable),
+                Files = new List<FileTableSnapshot>
+                {
+                    new() { FileName = "Файл B", Subtitle = "временный файл 1", Rows = new List<string>(linesB), ActiveRowIndex = takeB ? idxB - 1 : -1 },
+                    new() { FileName = "Файл C", Subtitle = "временный файл 2", Rows = new List<string>(linesC), ActiveRowIndex = !takeB ? idxC - 1 : -1 },
+                    new() { FileName = "Результат", Subtitle = "выходной проход (записываем строку)", Rows = new List<string>(stageResult), ActiveRowIndex = k }
+                },
                 ActiveRowIndex1 = k,
                 Explanation = $"Естественное слияние: записываем на позицию {k}: {Truncate(chosen)}",
                 SimpleExplanation = $"Берём меньшую из верхних строк двух серий — это «{Truncate(chosen)}». Ставим её на место {k + 1}."
