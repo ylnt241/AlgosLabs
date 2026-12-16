@@ -8,7 +8,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Folder Include="Models\" />
         <AvaloniaResource Include="Assets\**" />
     </ItemGroup>
 
@@ -41,6 +40,9 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Update="Views\Sections\Lab4SectionView.axaml.cs">
+        <DependentUpon>Lab4SectionView.axaml</DependentUpon>
+      </Compile>
       <Compile Update="Views\Sections\RecursionTreeView.axaml.cs">
         <DependentUpon>RecursionTreeView.axaml</DependentUpon>
       </Compile>

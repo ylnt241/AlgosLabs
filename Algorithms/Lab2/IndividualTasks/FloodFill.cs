@@ -19,10 +19,13 @@ public sealed class FloodFill : IAlgorithm<int>, IIndividualAlgorithm
         "Рекурсивный обход связной области на 2D-сетке (DFS). " +
         "Демонстрирует работу с многомерными массивами и контроль глубины рекурсии.";
 
+    //двумерный массив целых чисел для хранения сетки
+    //GenerateData возвращает данные в виде именованого кортежа
     public (int[,] InitialGrid, List<(int X, int Y)> Steps) GenerateData(int n)
     {
         Tracker.Reset();
 
+        //grid [x,y] хранит числовое значение, обозначающее состояние
         int size = n;
         int[,] grid = new int[size, size];
         for (int i = 0; i < size; i++)
@@ -33,6 +36,7 @@ public sealed class FloodFill : IAlgorithm<int>, IIndividualAlgorithm
             }
         }
 
+        //List<(int X, int Y)> список кортежей для хранения истории шагов/траектории заливки
         var steps = new List<(int, int)>();
         int[,] simGrid = (int[,])grid.Clone();
         int startX = size / 2;
@@ -57,7 +61,7 @@ public sealed class FloodFill : IAlgorithm<int>, IIndividualAlgorithm
             Tracker.ExitCall("цвет не совпадает");
             return;
         }
-
+        //когда CollectSteps посещает валидную ячейку, её координаты добавляются сюда
         steps.Add((x, y));
         grid[x, y] = newColor;
 
@@ -69,7 +73,9 @@ public sealed class FloodFill : IAlgorithm<int>, IIndividualAlgorithm
         Tracker.ExitCall("успешно заполнено");
     }
 
+    //хранит состояние сетки
     public int[,] LastGrid { get; private set; } = null!;
+    //хранит полную историю обхода
     public List<(int X, int Y)> FillHistory { get; private set; } = null!;
 
     public int Generate(int n) => Math.Max(3, Math.Min(n, MaxSupportedN));

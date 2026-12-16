@@ -1,0 +1,280 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AlgosLabs.ViewModels"
+             xmlns:models="using:Algorithms.Lab4.Models"
+             xmlns:converters="using:AlgosLabs.Converters"
+             xmlns:controls="using:Avalonia.Controls"
+             x:Class="AlgosLabs.Views.Sections.Lab4SectionView"
+             x:DataType="vm:Lab4ViewModel">
+
+	<UserControl.Resources>
+		<converters:IsEqualConverter x:Key="IsEqual"/>
+		<converters:ValueToHeightConverter x:Key="ValueToHeight"/>
+	</UserControl.Resources>
+
+	<Grid RowDefinitions="Auto,*,Auto" Margin="16">
+
+		<!-- Панель управления -->
+		<Border Grid.Row="0" Background="{DynamicResource SystemRegionBrush}"
+                CornerRadius="8" Padding="12" Margin="0,0,0,12">
+			<StackPanel Spacing="8">
+				<WrapPanel ItemSpacing="12" VerticalAlignment="Center">
+
+					<TextBlock Text="Алгоритм:" VerticalAlignment="Center"
+                               IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=1}"/>
+					<ComboBox SelectedIndex="{Binding SelectedInternalAlgo}" Width="360"
+                              IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=1}">
+						<ComboBoxItem Content="Сортировка выбором (SelectSort)"/>
+						<ComboBoxItem Content="Сортировка пузырьком (BubbleSort)"/>
+						<ComboBoxItem Content="Бинарная пирамидальная сортировка (HeapSort)"/>
+						<ComboBoxItem Content="Быстрая сортировка Хоара (QuickSort)"/>
+					</ComboBox>
+
+					<TextBlock Text="Метод:" VerticalAlignment="Center"
+                               IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=2}"/>
+					<ComboBox SelectedIndex="{Binding SelectedExternalMethod}" Width="220"
+                              IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=2}">
+						<ComboBoxItem Content="Прямое слияние"/>
+						<ComboBoxItem Content="Естественное слияние"/>
+						<ComboBoxItem Content="Многопутевое слияние"/>
+					</ComboBox>
+
+					<TextBlock Text="Алгоритм:" VerticalAlignment="Center"
+                               IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=3}"/>
+					<ComboBox SelectedIndex="{Binding SelectedStringAlgo}" Width="220"
+                              IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=3}">
+						<ComboBoxItem Content="Пузырёк для строк"/>
+						<ComboBoxItem Content="Radix (LSD)"/>
+					</ComboBox>
+
+					<TextBlock Text="Задержка (мс):" VerticalAlignment="Center" Margin="12,0,0,0"/>
+					<Slider Minimum="10" Maximum="2000" Value="{Binding DelayMs}" Width="150"/>
+					<TextBlock Text="{Binding DelayMs}" VerticalAlignment="Center" Width="40"/>
+
+					<TextBlock Width="120"/>
+
+					<Button Content="Старт" Command="{Binding StartCommand}"
+                            IsEnabled="{Binding !IsBusy}"/>
+					<Button Content="{Binding PauseButtonText}" Command="{Binding PauseCommand}"
+                            IsEnabled="{Binding IsBusy}"
+                            IsVisible="{Binding IsTask1Or2}"/>
+					<Button Content="Стоп" Command="{Binding StopCommand}"
+                            IsEnabled="{Binding IsBusy}"/>
+					<Button Content="◀" Command="{Binding StepBackCommand}"
+                            IsEnabled="{Binding CanStepBack}"
+                            IsVisible="{Binding IsPaused}" Margin="12,0,0,0" Width="36"/>
+					<Button Content="▶" Command="{Binding StepForwardCommand}"
+                            IsEnabled="{Binding CanStepForward}"
+                            IsVisible="{Binding IsPaused}" Width="36"/>
+				</WrapPanel>
+
+				<WrapPanel ItemSpacing="12"
+                           IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=2}">
+					<TextBlock Text="Входной файл:" VerticalAlignment="Center"/>
+					<TextBox Text="{Binding InputFilePath}" Width="260"/>
+					<TextBlock Text="Столбец сортировки:" VerticalAlignment="Center"/>
+					<NumericUpDown Value="{Binding SortColumnIndex}" Minimum="0" Maximum="10" Width="80"/>
+				</WrapPanel>
+			</StackPanel>
+		</Border>
+
+		<!-- ============ ВИЗУАЛИЗАЦИЯ ============ -->
+
+		<!-- Task 1: столбики + лог слева, объяснения справа -->
+		<Border Grid.Row="1" Background="{DynamicResource SystemRegionBrush}"
+                CornerRadius="8" Padding="16"
+                IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=1}">
+			<Grid ColumnDefinitions="*,260" ColumnSpacing="16">
+
+				<Grid Grid.Column="0" RowDefinitions="Auto,*" Margin="120,0,0,0">
+					<ScrollViewer Grid.Row="0">
+						<ItemsControl ItemsSource="{Binding CurrentArray}" MinHeight="250" MaxHeight="300">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="3"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate>
+									<Border Width="18"
+                                            Height="{Binding Converter={StaticResource ValueToHeight}, ConverterParameter=250}"
+                                            Background="CornflowerBlue" CornerRadius="3,3,0,0"/>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+
+					<Border Grid.Row="1" Background="{DynamicResource SystemRegionBrush}"
+                            CornerRadius="8" Padding="12" Margin="0,4,0,0">
+						<Grid RowDefinitions="Auto,*">
+							<TextBlock Grid.Row="0" Text="Лог сравнений и перестановок:"
+                                       FontWeight="SemiBold" Margin="0,0,0,8"/>
+							<ScrollViewer Grid.Row="1" x:Name="LogScrollViewer1" VerticalScrollBarVisibility="Auto">
+								<ListBox ItemsSource="{Binding Logs}" Background="Transparent">
+									<ListBox.ItemTemplate>
+										<DataTemplate x:DataType="models:SortLogEntry">
+											<StackPanel Orientation="Horizontal" Spacing="10">
+												<TextBlock Text="{Binding Time, StringFormat='HH:mm:ss'}"
+                                                           Foreground="Gray" Width="55" FontSize="12"/>
+												<Border Background="LightGray" Padding="6,2" CornerRadius="4">
+													<TextBlock Text="{Binding ActionType}"
+                                                               FontWeight="SemiBold" FontSize="12"
+                                                               Foreground="#1A1A1A"/>
+												</Border>
+												<TextBlock Text="{Binding Details}" TextWrapping="Wrap" FontSize="13"/>
+											</StackPanel>
+										</DataTemplate>
+									</ListBox.ItemTemplate>
+								</ListBox>
+							</ScrollViewer>
+						</Grid>
+					</Border>
+				</Grid>
+
+				<Border Grid.Column="1" Background="{DynamicResource SystemRegionBrush}"
+                        CornerRadius="8" Padding="16">
+					<StackPanel>
+						<TextBlock Text="Что происходит?" FontWeight="Bold" FontSize="16" Margin="0,0,0,12"/>
+						<ScrollViewer x:Name="ExplanationScrollViewer" VerticalScrollBarVisibility="Auto" Height="110">
+							<TextBlock Text="{Binding CurrentExplanation}" TextWrapping="Wrap"
+                                       FontSize="14" LineHeight="22"/>
+						</ScrollViewer>
+					</StackPanel>
+				</Border>
+			</Grid>
+		</Border>
+
+		<!-- Task 2: полная таблица с подсветкой -->
+		<Border Grid.Row="1" Background="{DynamicResource SystemRegionBrush}"
+                CornerRadius="8" Padding="16"
+                IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=2}">
+			<Grid ColumnDefinitions="*,260" ColumnSpacing="16">
+				<Grid Grid.Column="0" RowDefinitions="Auto,*">
+					<TextBlock Grid.Row="0" Text="Таблица (подсвечены добавляемые строки):"
+                               FontWeight="SemiBold" Margin="0,0,0,8"/>
+					<ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+						<ItemsControl ItemsSource="{Binding FullTable}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:TableRowViewModel">
+									<Border Padding="8" Margin="0,2" CornerRadius="4"
+                                            Background="{Binding IsHighlighted, Converter={StaticResource HighlightConverter}}">
+										<TextBlock Text="{Binding Content}" FontSize="13"
+                                                   Foreground="#1A1A1A"/>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+				</Grid>
+
+				<Border Grid.Column="1" Background="{DynamicResource SystemRegionBrush}"
+                        CornerRadius="8" Padding="16">
+					<StackPanel>
+						<TextBlock Text="Что происходит?" FontWeight="Bold" FontSize="16" Margin="0,0,0,12"/>
+						<ScrollViewer VerticalScrollBarVisibility="Auto" Height="110">
+							<TextBlock Text="{Binding CurrentExplanation}" TextWrapping="Wrap"
+                                       FontSize="14" LineHeight="22"/>
+						</ScrollViewer>
+					</StackPanel>
+				</Border>
+			</Grid>
+		</Border>
+
+		<!-- Task 3: вёдра Radix + бенчмарк -->
+		<Border Grid.Row="1" Background="{DynamicResource SystemRegionBrush}"
+                CornerRadius="8" Padding="16"
+                IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=3}">
+			<ScrollViewer>
+				<StackPanel Spacing="12">
+					<TextBlock Text="Группировка по символу (словарик):" FontWeight="SemiBold"/>
+					<WrapPanel ItemSpacing="12" LineSpacing="12">
+						<ItemsControl ItemsSource="{Binding CurrentBuckets}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate>
+									<Border BorderBrush="Gray" BorderThickness="1" Padding="10"
+                                            CornerRadius="6" Background="#F5F5F5" MinWidth="120">
+										<StackPanel>
+											<TextBlock Text="{Binding Key, StringFormat='Символ: {0}'}"
+                                                       FontWeight="Bold" Foreground="#1976D2"/>
+											<TextBlock Text="{Binding Words}"
+                                                       TextWrapping="Wrap" Margin="0,6,0,0" FontSize="13"/>
+										</StackPanel>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</WrapPanel>
+
+					<TextBlock Text="Результаты бенчмарка:" FontWeight="SemiBold" Margin="0,12,0,0"/>
+					<controls:DataGrid ItemsSource="{Binding BenchmarkResults}" AutoGenerateColumns="False"
+                                       IsReadOnly="True" Height="200">
+						<controls:DataGrid.Columns>
+							<controls:DataGridTextColumn Header="Алгоритм" Binding="{Binding AlgorithmName}" Width="*"/>
+							<controls:DataGridTextColumn Header="Слов" Binding="{Binding WordCount}" Width="80"/>
+							<controls:DataGridTextColumn Header="Время, мс" Binding="{Binding TimeMs, StringFormat=F2}" Width="100"/>
+						</controls:DataGrid.Columns>
+					</controls:DataGrid>
+				</StackPanel>
+			</ScrollViewer>
+		</Border>
+
+		<!-- ============ ЛОГ ДЛЯ TASK 2 И 3 ============ -->
+
+		<Border Grid.Row="2" Background="{DynamicResource SystemRegionBrush}"
+                CornerRadius="8" Padding="12" Height="180"
+                IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=2}"
+                Margin="0,12,0,0">
+			<Grid RowDefinitions="Auto,*">
+				<TextBlock Grid.Row="0" Text="Лог сравнений и перестановок:"
+                           FontWeight="SemiBold" Margin="0,0,0,8"/>
+				<ScrollViewer Grid.Row="1" x:Name="LogScrollViewer2" VerticalScrollBarVisibility="Auto">
+					<ListBox ItemsSource="{Binding Logs}" Background="Transparent">
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="models:SortLogEntry">
+								<StackPanel Orientation="Horizontal" Spacing="10">
+									<TextBlock Text="{Binding Time, StringFormat='HH:mm:ss'}"
+                                               Foreground="Gray" Width="55" FontSize="12"/>
+									<Border Background="LightGray" Padding="6,2" CornerRadius="4">
+										<TextBlock Text="{Binding ActionType}"
+                                                   FontWeight="SemiBold" FontSize="12"
+                                                   Foreground="#1A1A1A"/>
+									</Border>
+									<TextBlock Text="{Binding Details}" TextWrapping="Wrap" FontSize="13"/>
+								</StackPanel>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+				</ScrollViewer>
+			</Grid>
+		</Border>
+
+		<Border Grid.Row="2" Background="{DynamicResource SystemRegionBrush}"
+                CornerRadius="8" Padding="12" Height="180"
+                IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=3}"
+                Margin="0,12,0,0">
+			<Grid RowDefinitions="Auto,*">
+				<TextBlock Grid.Row="0" Text="Лог сравнений и перестановок:"
+                           FontWeight="SemiBold" Margin="0,0,0,8"/>
+				<ScrollViewer Grid.Row="1" x:Name="LogScrollViewer3" VerticalScrollBarVisibility="Auto">
+					<ListBox ItemsSource="{Binding Logs}" Background="Transparent">
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="models:SortLogEntry">
+								<StackPanel Orientation="Horizontal" Spacing="10">
+									<TextBlock Text="{Binding Time, StringFormat='HH:mm:ss'}"
+                                               Foreground="Gray" Width="55" FontSize="12"/>
+									<Border Background="LightGray" Padding="6,2" CornerRadius="4">
+										<TextBlock Text="{Binding ActionType}"
+                                                   FontWeight="SemiBold" FontSize="12"
+                                                   Foreground="#1A1A1A"/>
+									</Border>
+									<TextBlock Text="{Binding Details}" TextWrapping="Wrap" FontSize="13"/>
+								</StackPanel>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+				</ScrollViewer>
+			</Grid>
+		</Border>
+
+	</Grid>
+</UserControl>
