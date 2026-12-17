@@ -4,6 +4,7 @@
              xmlns:models="using:Algorithms.Lab4.Models"
              xmlns:converters="using:AlgosLabs.Converters"
              xmlns:controls="using:Avalonia.Controls"
+             xmlns:localControls="using:AlgosLabs.Controls"
              x:Class="AlgosLabs.Views.Sections.Lab4SectionView"
              x:DataType="vm:Lab4ViewModel">
 
@@ -67,10 +68,14 @@
                             IsVisible="{Binding IsPaused}" Width="36"/>
 				</WrapPanel>
 
-				<WrapPanel ItemSpacing="12"
+				<WrapPanel ItemSpacing="12" LineSpacing="8"
                            IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=2}">
 					<TextBlock Text="Входной файл:" VerticalAlignment="Center"/>
-					<TextBox Text="{Binding InputFilePath}" Width="260"/>
+					<TextBox Text="{Binding InputFilePath}" Width="240"/>
+					<TextBlock Text="Выходной файл:" VerticalAlignment="Center"/>
+					<TextBox Text="{Binding OutputFilePath}" Width="240"/>
+					<Button Content="Пересоздать файл" Command="{Binding RegenerateFileCommand}"
+                            IsEnabled="{Binding !IsBusy}"/>
 					<TextBlock Text="Столбец сортировки:" VerticalAlignment="Center"/>
 					<NumericUpDown Value="{Binding SortColumnIndex}" Minimum="0" Maximum="10" Width="80"/>
 				</WrapPanel>
@@ -95,9 +100,13 @@
 							</ItemsControl.ItemsPanel>
 							<ItemsControl.ItemTemplate>
 								<DataTemplate>
-									<Border Width="18"
-                                            Height="{Binding Converter={StaticResource ValueToHeight}, ConverterParameter=250}"
-                                            Background="CornflowerBlue" CornerRadius="3,3,0,0"/>
+									<StackPanel VerticalAlignment="Bottom" Spacing="2">
+										<TextBlock Text="{Binding}" FontSize="11"
+                                                   HorizontalAlignment="Center" TextAlignment="Center"/>
+										<Border Width="18"
+                                                Height="{Binding Converter={StaticResource ValueToHeight}, ConverterParameter=250}"
+                                                Background="CornflowerBlue" CornerRadius="3,3,0,0"/>
+									</StackPanel>
 								</DataTemplate>
 							</ItemsControl.ItemTemplate>
 						</ItemsControl>
@@ -143,44 +152,63 @@
 			</Grid>
 		</Border>
 
-		<!-- Task 2: полная таблица с подсветкой -->
+		<!-- Task 2: горизонтальный ряд таблиц файлов с подсветкой активных строк -->
 		<Border Grid.Row="1" Background="{DynamicResource SystemRegionBrush}"
                 CornerRadius="8" Padding="16"
                 IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=2}">
 			<Grid ColumnDefinitions="*,260" ColumnSpacing="16">
 				<Grid Grid.Column="0" RowDefinitions="Auto,*">
-					<TextBlock Grid.Row="0" Text="Текущие файлы (в каждой таблице подсвечена обрабатываемая строка):"
+					<TextBlock Grid.Row="0" Text="Текущие файлы (активная строка выделена оранжевым и стрелкой ▶):"
                                FontWeight="SemiBold" Margin="0,0,0,8"/>
-					<ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+					<ScrollViewer Grid.Row="1"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto">
 						<ItemsControl ItemsSource="{Binding CurrentFiles}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<localControls:AdaptiveRowPanel MinItemWidth="320" Spacing="12"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
 							<ItemsControl.ItemTemplate>
 								<DataTemplate x:DataType="vm:FileTableViewModel">
-									<StackPanel Spacing="4" Margin="0,0,0,14">
-										<StackPanel Orientation="Horizontal" Spacing="8">
-											<TextBlock Text="{Binding FileName}" FontWeight="Bold" FontSize="14"/>
-											<TextBlock Text="{Binding Subtitle}" Foreground="Gray" FontSize="12"
-                                                       VerticalAlignment="Center"/>
-										</StackPanel>
-										<controls:DataGrid ItemsSource="{Binding Rows}"
-                                                           AutoGenerateColumns="False"
-                                                           IsReadOnly="True"
-                                                           GridLinesVisibility="All"
-                                                           CanUserResizeColumns="True">
-											<controls:DataGrid.Styles>
-												<Style Selector="controls|DataGridRow">
-													<Setter Property="Background" Value="{ReflectionBinding IsHighlighted, Converter={StaticResource HighlightConverter}}"/>
-												</Style>
-											</controls:DataGrid.Styles>
-											<controls:DataGrid.Columns>
-												<controls:DataGridTextColumn Header="№" Binding="{Binding RowNumber}" Width="50"/>
-												<controls:DataGridTextColumn Header="Столбец 1" Binding="{Binding Cell0}" Width="*"/>
-												<controls:DataGridTextColumn Header="Столбец 2" Binding="{Binding Cell1}" Width="*"/>
-												<controls:DataGridTextColumn Header="Столбец 3" Binding="{Binding Cell2}" Width="*"/>
-												<controls:DataGridTextColumn Header="Столбец 4" Binding="{Binding Cell3}" Width="*"/>
-												<controls:DataGridTextColumn Header="Столбец 5" Binding="{Binding Cell4}" Width="*"/>
-											</controls:DataGrid.Columns>
-										</controls:DataGrid>
-									</StackPanel>
+									<Border Padding="10" CornerRadius="8"
+                                            BorderBrush="Gray" BorderThickness="1"
+                                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                            Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+										<Grid RowDefinitions="Auto,Auto,*" RowSpacing="4">
+											<StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+												<TextBlock Text="{Binding FileName}" FontWeight="Bold" FontSize="14"/>
+												<TextBlock Text="{Binding Subtitle}" Foreground="Gray" FontSize="12"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+											</StackPanel>
+											<TextBlock Grid.Row="1"
+                                                       Text="{Binding ActiveValue, StringFormat='Текущее значение: {0}'}"
+                                                       FontSize="12" TextWrapping="Wrap" Foreground="DarkOrange"/>
+											<controls:DataGrid Grid.Row="2" ItemsSource="{Binding Rows}"
+                                                               AutoGenerateColumns="False"
+                                                               IsReadOnly="True"
+                                                               GridLinesVisibility="All"
+                                                               CanUserResizeColumns="True"
+                                                               HorizontalAlignment="Stretch"
+                                                               VerticalAlignment="Stretch"
+                                                               MinHeight="80">
+												<controls:DataGrid.Styles>
+													<Style Selector="controls|DataGridRow">
+														<Setter Property="Background" Value="{ReflectionBinding IsHighlighted, Converter={StaticResource HighlightConverter}, ConverterParameter=Strong}"/>
+													</Style>
+												</controls:DataGrid.Styles>
+												<controls:DataGrid.Columns>
+													<controls:DataGridTextColumn Header="" Binding="{Binding ActiveMarker}" Width="24"/>
+													<controls:DataGridTextColumn Header="№" Binding="{Binding RowNumber}" Width="32"/>
+													<controls:DataGridTextColumn Header="Столбец 1" Binding="{Binding Cell0}" Width="*"/>
+													<controls:DataGridTextColumn Header="Столбец 2" Binding="{Binding Cell1}" Width="*"/>
+													<controls:DataGridTextColumn Header="Столбец 3" Binding="{Binding Cell2}" Width="*"/>
+													<controls:DataGridTextColumn Header="Столбец 4" Binding="{Binding Cell3}" Width="*"/>
+													<controls:DataGridTextColumn Header="Столбец 5" Binding="{Binding Cell4}" Width="*"/>
+												</controls:DataGrid.Columns>
+											</controls:DataGrid>
+										</Grid>
+									</Border>
 								</DataTemplate>
 							</ItemsControl.ItemTemplate>
 						</ItemsControl>
@@ -205,68 +233,85 @@
                 CornerRadius="8" Padding="16"
                 IsVisible="{Binding SelectedTask, Converter={StaticResource IsEqual}, ConverterParameter=3}">
 			<Grid ColumnDefinitions="*,260" ColumnSpacing="16">
-			<ScrollViewer Grid.Column="0">
-				<StackPanel Spacing="12">
-					<TextBlock Text="Текущий порядок слов (подсвечена сравниваемая пара):" FontWeight="SemiBold"/>
-					<WrapPanel ItemSpacing="8" LineSpacing="8">
-						<ItemsControl ItemsSource="{Binding CurrentWords}">
-							<ItemsControl.ItemsPanel>
-								<ItemsPanelTemplate>
-									<WrapPanel ItemSpacing="8" LineSpacing="8"/>
-								</ItemsPanelTemplate>
-							</ItemsControl.ItemsPanel>
-							<ItemsControl.ItemTemplate>
-								<DataTemplate x:DataType="vm:WordEntryViewModel">
-									<Border Padding="10,6" CornerRadius="6" BorderBrush="Gray" BorderThickness="1"
-											Background="{Binding IsHighlighted, Converter={StaticResource HighlightConverter}}">
-										<TextBlock Text="{Binding Text}" FontSize="14"/>
-									</Border>
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-					</WrapPanel>
+				<Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+					<Grid Grid.Row="0" RowDefinitions="Auto,*">
+						<TextBlock Grid.Row="0" Text="Текущий порядок слов (подсвечена сравниваемая пара):"
+                                   FontWeight="SemiBold" Margin="0,0,0,4"/>
+						<ScrollViewer Grid.Row="1" MaxHeight="110" VerticalScrollBarVisibility="Auto">
+							<ItemsControl ItemsSource="{Binding CurrentWords}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<WrapPanel ItemSpacing="8" LineSpacing="8"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="vm:WordEntryViewModel">
+										<Border Padding="10,6" CornerRadius="6" BorderBrush="Gray" BorderThickness="1"
+												Background="{Binding IsHighlighted, Converter={StaticResource HighlightConverter}, ConverterParameter=Strong}">
+											<TextBlock Text="{Binding Text}" FontSize="14"/>
+										</Border>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</ScrollViewer>
+					</Grid>
 
-					<TextBlock Text="Группировка по символу (словарик):" FontWeight="SemiBold"/>
-					<WrapPanel ItemSpacing="12" LineSpacing="12">
-						<ItemsControl ItemsSource="{Binding CurrentBuckets}">
-							<ItemsControl.ItemTemplate>
-								<DataTemplate>
-									<Border BorderBrush="Gray" BorderThickness="1" Padding="10"
-                                            CornerRadius="6" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" MinWidth="120">
-										<StackPanel>
-											<TextBlock Text="{Binding Key, StringFormat='Символ: {0}'}"
-                                                       FontWeight="Bold"/>
-											<TextBlock Text="{Binding Words}"
-                                                       TextWrapping="Wrap" Margin="0,6,0,0" FontSize="13"/>
-										</StackPanel>
-									</Border>
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-					</WrapPanel>
+					<Grid Grid.Row="1" RowDefinitions="Auto,*">
+						<TextBlock Grid.Row="0" Text="Группировка по символу (словарик):"
+                                   FontWeight="SemiBold" Margin="0,0,0,4"/>
+						<ScrollViewer Grid.Row="1" MaxHeight="140" VerticalScrollBarVisibility="Auto">
+							<ItemsControl ItemsSource="{Binding CurrentBuckets}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<WrapPanel ItemSpacing="12" LineSpacing="12"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+								<ItemsControl.ItemTemplate>
+									<DataTemplate>
+										<Border BorderBrush="Gray" BorderThickness="1" Padding="10"
+                                                CornerRadius="6" MinWidth="120"
+                                                Background="{Binding IsHighlighted, Converter={StaticResource HighlightConverter}, ConverterParameter=Strong}">
+											<StackPanel>
+												<TextBlock Text="{Binding Key, StringFormat='Символ: {0}'}"
+                                                           FontWeight="Bold"/>
+												<TextBlock Text="{Binding WordsText}"
+                                                           TextWrapping="Wrap" Margin="0,6,0,0" FontSize="13"/>
+											</StackPanel>
+										</Border>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</ScrollViewer>
+					</Grid>
 
-					<TextBlock Text="Результаты бенчмарка:" FontWeight="SemiBold" Margin="0,12,0,0"/>
-					<controls:DataGrid ItemsSource="{Binding BenchmarkResults}" AutoGenerateColumns="False"
-                                       IsReadOnly="True" Height="200">
-						<controls:DataGrid.Columns>
-							<controls:DataGridTextColumn Header="Алгоритм" Binding="{Binding AlgorithmName}" Width="*"/>
-							<controls:DataGridTextColumn Header="Слов" Binding="{Binding WordCount}" Width="80"/>
-							<controls:DataGridTextColumn Header="Время, мс" Binding="{Binding TimeMs, StringFormat=F2}" Width="100"/>
-						</controls:DataGrid.Columns>
-					</controls:DataGrid>
-				</StackPanel>
-			</ScrollViewer>
+					<Grid Grid.Row="2" RowDefinitions="Auto,*">
+						<TextBlock Grid.Row="0" Text="Результаты бенчмарка:"
+                                   FontWeight="SemiBold" Margin="0,4,0,4"/>
+						<controls:DataGrid Grid.Row="1" ItemsSource="{Binding BenchmarkResults}"
+                                           AutoGenerateColumns="False"
+                                           IsReadOnly="True"
+                                           HorizontalAlignment="Stretch"
+                                           VerticalAlignment="Stretch"
+                                           MinHeight="80">
+							<controls:DataGrid.Columns>
+								<controls:DataGridTextColumn Header="Алгоритм" Binding="{Binding AlgorithmName}" Width="*"/>
+								<controls:DataGridTextColumn Header="Слов" Binding="{Binding WordCount}" Width="80"/>
+								<controls:DataGridTextColumn Header="Время, мс" Binding="{Binding TimeMs, StringFormat=F2}" Width="100"/>
+							</controls:DataGrid.Columns>
+						</controls:DataGrid>
+					</Grid>
+				</Grid>
 
-			<Border Grid.Column="1" Background="{DynamicResource SystemRegionBrush}"
-                    CornerRadius="8" Padding="16">
-				<StackPanel>
-					<TextBlock Text="Что происходит?" FontWeight="Bold" FontSize="16" Margin="0,0,0,12"/>
-					<ScrollViewer VerticalScrollBarVisibility="Auto" Height="140">
-						<TextBlock Text="{Binding CurrentExplanation}" TextWrapping="Wrap"
-                                   FontSize="14" LineHeight="22"/>
-					</ScrollViewer>
-				</StackPanel>
-			</Border>
+				<Border Grid.Column="1" Background="{DynamicResource SystemRegionBrush}"
+                        CornerRadius="8" Padding="16">
+					<StackPanel>
+						<TextBlock Text="Что происходит?" FontWeight="Bold" FontSize="16" Margin="0,0,0,12"/>
+						<ScrollViewer VerticalScrollBarVisibility="Auto" Height="140">
+							<TextBlock Text="{Binding CurrentExplanation}" TextWrapping="Wrap"
+                                       FontSize="14" LineHeight="22"/>
+						</ScrollViewer>
+					</StackPanel>
+				</Border>
 			</Grid>
 		</Border>
 

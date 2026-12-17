@@ -26,7 +26,9 @@ public static class BenchmarkService
     {
         var copy = new List<string>(words);
         var sw = Stopwatch.StartNew();
-        algo.Execute(copy);
+        // В бенчмарке снимки не нужны: для 5000 слов пузырёк иначе создаёт
+        // миллионы копий массива и съедает всю память.
+        algo.Execute(copy, recordSnapshots: false);
         sw.Stop();
         return sw.Elapsed.TotalMilliseconds;
     }

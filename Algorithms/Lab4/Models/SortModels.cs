@@ -24,6 +24,8 @@ public class SortSnapshot
     // Индексы активных строк (для таблиц и для списка слов в строковых сортировках)
     public int ActiveRowIndex1 { get; set; } = -1;
     public int ActiveRowIndex2 { get; set; } = -1;
+    // Символ активного ведра (для визуализации Radix-сортировки)
+    public char? ActiveBucketKey { get; set; }
 
     public string Explanation { get; set; } = string.Empty;
     public string SimpleExplanation { get; set; } = string.Empty;

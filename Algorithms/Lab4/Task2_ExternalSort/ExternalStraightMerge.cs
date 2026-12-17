@@ -25,7 +25,6 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
         var fileInput = new FileTableSnapshot { FileName = "Файл A", Subtitle = "входной файл", Rows = new List<string>(displayTable) };
         var fileB = new FileTableSnapshot { FileName = "Файл B", Subtitle = "временный файл 1" };
         var fileC = new FileTableSnapshot { FileName = "Файл C", Subtitle = "временный файл 2" };
-        var fileOut = new FileTableSnapshot { FileName = "Результат", Subtitle = "выходной проход" };
 
         Snapshots.Add(new SortSnapshot
         {
@@ -61,7 +60,7 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
                     Explanation = $"Прямое слияние: распределяем серии длины {seriesLength} по временным файлам B и C.",
                     SimpleExplanation = $"Делим файл на серии по {seriesLength} строк и по очереди раскладываем их во временные файлы B и C."
                 });
-                Merge(tempB, tempC, stageResult, seriesLength, config, displayTable, rowsB, rowsC, fileOut);
+                Merge(tempB, tempC, stageResult, seriesLength, config, displayTable, rowsB, rowsC);
                 lines = new List<string>(stageResult);
                 Snapshots.Add(new SortSnapshot
                 {
@@ -112,51 +111,12 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
 
     private void Merge(string fileB, string fileC, List<string> stageResult, int seriesLength,
                        ExternalSortConfig config, List<string> displayTable,
-                       List<string> linesB, List<string> linesC, FileTableSnapshot fileOut)
+                       List<string> linesB, List<string> linesC)
     {
         int idxB = 0, idxC = 0;
-        int countB = 0, countC = 0;
 
-        while (idxB < linesB.Count || idxC < linesC.Count)
+        void Append(string chosen, bool fromB)
         {
-            bool canTakeB = idxB < linesB.Count && countB < seriesLength;
-            bool canTakeC = idxC < linesC.Count && countC < seriesLength;
-
-            if (!canTakeB && !canTakeC)
-            {
-                countB = 0;
-                countC = 0;
-                continue;
-            }
-
-            bool takeB;
-            if (canTakeB && canTakeC)
-            {
-                var valB = PhoneBookStringComparer.GetColumn(linesB[idxB], config.SortColumnIndex, config.Delimiter);
-                var valC = PhoneBookStringComparer.GetColumn(linesC[idxC], config.SortColumnIndex, config.Delimiter);
-                takeB = PhoneBookStringComparer.Compare(valB, valC) <= 0;
-            }
-            else
-            {
-                takeB = canTakeB;
-            }
-
-            string chosen;
-            if (takeB)
-            {
-                chosen = linesB[idxB];
-                idxB++;
-                countB++;
-                countC = 0;
-            }
-            else
-            {
-                chosen = linesC[idxC];
-                idxC++;
-                countC++;
-                countB = 0;
-            }
-
             stageResult.Add(chosen);
             int k = stageResult.Count - 1;
 
@@ -173,14 +133,50 @@ public class ExternalStraightMerge : IExternalSortAlgorithm
                 FullTable = new List<string>(displayTable),
                 Files = new List<FileTableSnapshot>
                 {
-                    new() { FileName = "Файл B", Subtitle = "временный файл 1", Rows = new List<string>(linesB), ActiveRowIndex = takeB ? idxB - 1 : -1 },
-                    new() { FileName = "Файл C", Subtitle = "временный файл 2", Rows = new List<string>(linesC), ActiveRowIndex = !takeB ? idxC - 1 : -1 },
+                    new() { FileName = "Файл B", Subtitle = "временный файл 1", Rows = new List<string>(linesB), ActiveRowIndex = fromB ? idxB - 1 : -1 },
+                    new() { FileName = "Файл C", Subtitle = "временный файл 2", Rows = new List<string>(linesC), ActiveRowIndex = !fromB ? idxC - 1 : -1 },
                     new() { FileName = "Результат", Subtitle = "выходной проход (записываем строку)", Rows = new List<string>(stageResult), ActiveRowIndex = k }
                 },
                 ActiveRowIndex1 = k,
                 Explanation = $"Прямое слияние: записываем на позицию {k}: {Truncate(chosen)}",
                 SimpleExplanation = $"Смотрим на верхние строки двух кусочков и берём меньшую — это «{Truncate(chosen)}». Ставим её на место {k + 1} в таблице."
             });
+        }
+
+        // Сливаем попарно серии из B и C: одна серия B длины seriesLength
+        // сливается с соответствующей серией C той же длины.
+        while (idxB < linesB.Count || idxC < linesC.Count)
+        {
+            int endB = Math.Min(idxB + seriesLength, linesB.Count);
+            int endC = Math.Min(idxC + seriesLength, linesC.Count);
+
+            while (idxB < endB && idxC < endC)
+            {
+                var valB = PhoneBookStringComparer.GetColumn(linesB[idxB], config.SortColumnIndex, config.Delimiter);
+                var valC = PhoneBookStringComparer.GetColumn(linesC[idxC], config.SortColumnIndex, config.Delimiter);
+                if (PhoneBookStringComparer.Compare(valB, valC) <= 0)
+                {
+                    var chosen = linesB[idxB++];
+                    Append(chosen, fromB: true);
+                }
+                else
+                {
+                    var chosen = linesC[idxC++];
+                    Append(chosen, fromB: false);
+                }
+            }
+
+            while (idxB < endB)
+            {
+                var chosen = linesB[idxB++];
+                Append(chosen, fromB: true);
+            }
+
+            while (idxC < endC)
+            {
+                var chosen = linesC[idxC++];
+                Append(chosen, fromB: false);
+            }
         }
     }
 

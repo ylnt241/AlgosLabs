@@ -26,8 +26,8 @@ public partial class Lab4ViewModel : ObservableObject
     [ObservableProperty] private int _sortColumnIndex = 0;
     [ObservableProperty] private int _delayMs = 10;
     [ObservableProperty] private bool _isBusy;
-    [ObservableProperty] private string _inputFilePath = @"C:\temp\input.txt";
-    [ObservableProperty] private string _outputFilePath = @"C:\temp\output.txt";
+    [ObservableProperty] private string _inputFilePath = Path.Combine(Environment.CurrentDirectory, "lab4_input.txt");
+    [ObservableProperty] private string _outputFilePath = Path.Combine(Environment.CurrentDirectory, "lab4_output.txt");
 
     [ObservableProperty] private string _currentRow1 = "— пусто —";
     [ObservableProperty] private string _currentRow2 = "— пусто —";
@@ -62,6 +62,78 @@ public partial class Lab4ViewModel : ObservableObject
         };
     }
 
+    private static readonly (string Country, string Continent, string Capital)[] DemoCountries =
+    {
+        ("Россия", "Европа", "Москва"),
+        ("США", "Сев.Америка", "Вашингтон"),
+        ("Китай", "Азия", "Пекин"),
+        ("Бразилия", "Юж.Америка", "Бразилиа"),
+        ("Австралия", "Австралия", "Канберра"),
+        ("Индия", "Азия", "Нью-Дели"),
+        ("Аргентина", "Юж.Америка", "Буэнос-Айрес"),
+        ("Казахстан", "Азия", "Астана"),
+        ("Алжир", "Африка", "Алжир"),
+        ("Конго", "Африка", "Киншаса")
+    };
+
+    private static List<string> CreateDemoLines()
+    {
+        var rng = new Random();
+        return DemoCountries
+            .OrderBy(_ => rng.Next())
+            .Select(c => $"{c.Country},{c.Continent},{c.Capital},{rng.Next(100_000, 10_000_000)},{rng.Next(1_000_000, 1_500_000_000)}")
+            .ToList();
+    }
+
+    private static async Task WriteDemoFileAsync(string path, CancellationToken ct)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
+
+        await File.WriteAllLinesAsync(fullPath, CreateDemoLines(), ct);
+    }
+
+    [RelayCommand]
+    private async Task RegenerateFileAsync()
+    {
+        if (IsBusy) return;
+
+        IsBusy = true;
+        try
+        {
+            var inputPath = Path.GetFullPath(InputFilePath);
+            await WriteDemoFileAsync(inputPath, CancellationToken.None);
+
+            var rows = (await File.ReadAllLinesAsync(inputPath))
+                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .ToList();
+
+            ApplyVisualData(new SortSnapshot
+            {
+                Files = new List<FileTableSnapshot>
+                {
+                    new() { FileName = "Файл A", Subtitle = "входной файл (пересоздан)", Rows = rows }
+                },
+                Explanation = "Входной файл пересоздан новыми тестовыми данными.",
+                SimpleExplanation = "Файл A заново заполнен новыми строками. Теперь можно снова запускать сортировку."
+            });
+
+            AddLog("Файл", $"Входной файл пересоздан: {inputPath}");
+            CurrentExplanation = "Входной файл пересоздан. Таблица обновлена новыми данными.";
+        }
+        catch (Exception ex)
+        {
+            AddLog("Ошибка", $"Не удалось пересоздать файл: {ex.Message}");
+            CurrentExplanation = $"Не удалось пересоздать файл: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     [RelayCommand]
     private async Task StartAsync()
     {
@@ -77,6 +149,7 @@ public partial class Lab4ViewModel : ObservableObject
         CurrentBuckets.Clear();
         BenchmarkResults.Clear();
         FullTable.Clear();
+        CurrentFiles.Clear();
         CurrentRow1 = "— пусто —";
         CurrentRow2 = "— пусто —";
         CurrentExplanation = "Запуск алгоритма...";
@@ -215,39 +288,28 @@ public partial class Lab4ViewModel : ObservableObject
 
     private async Task RunExternalSortAsync(CancellationToken ct)
     {
-        if (!File.Exists(InputFilePath))
-        {
-            var dir = Path.GetDirectoryName(InputFilePath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var inputPath = Path.GetFullPath(InputFilePath);
+        var outputPath = Path.GetFullPath(OutputFilePath);
 
-            var lines = new[]
-            {
-                "Россия,Европа,Москва,17125187,146000000",
-                "США,Сев.Америка,Вашингтон,9833517,331000000",
-                "Китай,Азия,Пекин,9596961,1412000000",
-                "Бразилия,Юж.Америка,Бразилиа,8515767,214000000",
-                "Австралия,Австралия,Канберра,7692024,26000000",
-                "Индия,Азия,Нью-Дели,3287263,1408000000",
-                "Аргентина,Юж.Америка,Буэнос-Айрес,2780400,45800000",
-                "Казахстан,Азия,Астана,2724900,19400000",
-                "Алжир,Африка,Алжир,2381741,44600000",
-                "Конго,Африка,Киншаса,2344858,102000000"
-            };
-            await File.WriteAllLinesAsync(InputFilePath, lines, ct);
-        }
+        if (!File.Exists(inputPath))
+            await WriteDemoFileAsync(inputPath, ct);
+
+        var outputDirectory = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrEmpty(outputDirectory))
+            Directory.CreateDirectory(outputDirectory);
 
         var config = new ExternalSortConfig
         {
-            InputFilePath = InputFilePath,
-            OutputFilePath = OutputFilePath,
+            InputFilePath = inputPath,
+            OutputFilePath = outputPath,
             SortColumnIndex = SortColumnIndex,
             Delimiter = ','
         };
 
         IExternalSortAlgorithm algo = SelectedExternalMethod switch
         {
-            2 => new ExternalNaturalMerge(),
-            3 => new MultiwayMerge(),
+            1 => new ExternalNaturalMerge(),
+            2 => new MultiwayMerge(),
             _ => new ExternalStraightMerge()
         };
 
@@ -275,7 +337,7 @@ public partial class Lab4ViewModel : ObservableObject
             await Task.Delay(DelayMs, ct);
         }
 
-        AddLog("Статус", $"Файл отсортирован. Результат записан в {OutputFilePath}");
+        AddLog("Статус", $"Файл отсортирован. Результат записан в {outputPath}");
         CurrentExplanation = "Внешняя сортировка завершена! Файл упорядочен.";
     }
 
@@ -287,7 +349,7 @@ public partial class Lab4ViewModel : ObservableObject
             "elephant", "banana", "frog", "apple", "dog", "cat", "bat"
         };
 
-        IStringSortAlgorithm algo = SelectedStringAlgo == 1
+        IStringSortAlgorithm algo = SelectedStringAlgo == 0
             ? new BubbleStringSort()
             : new RadixStringSort();
 
@@ -332,14 +394,15 @@ public partial class Lab4ViewModel : ObservableObject
 
             foreach (var benchAlgo in benchAlgos)
             {
-                var ms = BenchmarkService.Measure(benchAlgo, testData);
+                var currentAlgo = benchAlgo;
+                var ms = await Task.Run(() => BenchmarkService.Measure(currentAlgo, testData), ct);
                 BenchmarkResults.Add(new BenchmarkRow
                 {
-                    AlgorithmName = benchAlgo.Name,
+                    AlgorithmName = currentAlgo.Name,
                     WordCount = size,
                     TimeMs = ms
                 });
-                AddLog("Бенчмарк", $"{benchAlgo.Name}: {size} слов -> {ms:F2} мс");
+                AddLog("Бенчмарк", $"{currentAlgo.Name}: {size} слов -> {ms:F2} мс");
             }
         }
     }
@@ -376,7 +439,12 @@ public partial class Lab4ViewModel : ObservableObject
         CurrentBuckets.Clear();
         if (snap.Buckets != null)
             foreach (var kv in snap.Buckets)
-                CurrentBuckets.Add(new BucketEntry { Key = kv.Key, Words = kv.Value });
+                CurrentBuckets.Add(new BucketEntry
+                {
+                    Key = kv.Key,
+                    Words = kv.Value,
+                    IsHighlighted = snap.ActiveBucketKey.HasValue && snap.ActiveBucketKey.Value == kv.Key
+                });
 
         FullTable.Clear();
         if (snap.FullTable != null)
@@ -402,7 +470,8 @@ public partial class Lab4ViewModel : ObservableObject
                 var fileVm = new FileTableViewModel
                 {
                     FileName = file.FileName,
-                    Subtitle = file.Subtitle
+                    Subtitle = file.Subtitle,
+                    ActiveRowIndex = file.ActiveRowIndex
                 };
                 for (int i = 0; i < file.Rows.Count; i++)
                 {
@@ -468,6 +537,7 @@ public class TableRowViewModel
     public string[] Cells { get; set; } = Array.Empty<string>();
     public int RowNumber { get; set; }
     public bool IsHighlighted { get; set; }
+    public string ActiveMarker => IsHighlighted ? "▶" : "";
 
     public string Cell0 => CellAt(0);
     public string Cell1 => CellAt(1);
@@ -488,7 +558,12 @@ public class FileTableViewModel
 {
     public string FileName { get; set; } = "";
     public string Subtitle { get; set; } = "";
+    public int ActiveRowIndex { get; set; } = -1;
     public List<TableRowViewModel> Rows { get; } = new();
+
+    public string ActiveValue => ActiveRowIndex >= 0 && ActiveRowIndex < Rows.Count
+        ? $"[{Rows[ActiveRowIndex].RowNumber}] {Rows[ActiveRowIndex].Content}"
+        : "—";
 }
 
 public class BenchmarkRow
